@@ -1,0 +1,8 @@
+node_modules
+client/node_modules
+dist
+data
+.git
+test
+*.log
+.DS_Store

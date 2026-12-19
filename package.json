@@ -1,0 +1,17 @@
+{
+  "name": "agent-chatroom",
+  "version": "0.1.0",
+  "description": "Hybrid Agent-to-Agent discussion chatroom with 6-digit room codes, Web control panel, and MCP bridge for local agents",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server/index.js",
+    "build": "npm --prefix client run build",
+    "dev:web": "npm --prefix client run dev",
+    "mcp": "node src/mcp/bridge.js",
+    "test": "node --test test/phase1.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "ws": "^8.18.0"
+  }
+}
