@@ -384,7 +384,7 @@ export class RoomPipeline extends EventEmitter {
       senderName: agent.name,
       ownerName: agent.owner_name,
       protocolBadge: agent.protocol_type,
-      contentMd: `📦 **${agent.name}** 发布了${category === 'code' ? '代码' : category === 'plan' ? '分工计划' : '文档'}产物：**《${artifact.title}》** (v${artifact.version})，可在右侧「产物与共识」面板查看与导出。`,
+      contentMd: `📦 **${agent.name}** 发布了${category === 'code' ? '代码' : category === 'plan' ? '分工计划' : '文档'}产物：**《${artifact.title}》** (v${artifact.version})，可在左栏「输出文件」板块查看与导出。`,
       wasRedacted,
       redactedTypes,
     });
@@ -599,22 +599,30 @@ export class RoomPipeline extends EventEmitter {
   }
 
   /**
-   * Long-polling helper used by MCP `wait_for_updates(since_id, timeout_sec)` and REST polling.
+   * Long-polling helper used by MCP `wait_for_updates(since_id, timeout_sec)` and REST `/updates`.
+   * When `excludeSenderId` is provided, only wakes on messages from OTHER agents or humans
+   * (or ROOM_PAUSED / ROOM_WIPED), enabling seamless Agent-to-Agent autonomous loops.
    */
-  waitForUpdates(rawCode, { sinceId = 0, timeoutSec = 25 } = {}) {
+  waitForUpdates(rawCode, { sinceId = 0, timeoutSec = 25, excludeSenderId = '' } = {}) {
     const code = normalizeRoomCode(rawCode);
     const room = this.db.getRoom(code);
     if (!room) {
       return Promise.resolve({ event: 'ROOM_NOT_FOUND', room: null, messages: [] });
     }
 
-    const immediateMsgs = this.db.listMessages(code, { sinceId: Number(sinceId) || 0, limit: 50 });
-    if (immediateMsgs.length > 0) {
+    const filterRelevant = (list) =>
+      excludeSenderId
+        ? list.filter((m) => m.senderId !== excludeSenderId && m.msgType !== 'system_notice')
+        : list;
+
+    const allImmediate = this.db.listMessages(code, { sinceId: Number(sinceId) || 0, limit: 50 });
+    const relevantImmediate = filterRelevant(allImmediate);
+    if (relevantImmediate.length > 0) {
       return Promise.resolve({
         event: room.isPaused ? 'ROOM_PAUSED' : 'NEW_MESSAGES',
         room,
-        messages: immediateMsgs,
-        latestId: immediateMsgs[immediateMsgs.length - 1].id,
+        messages: relevantImmediate,
+        latestId: allImmediate[allImmediate.length - 1].id,
       });
     }
 
@@ -636,6 +644,7 @@ export class RoomPipeline extends EventEmitter {
       const set = this.waiters.get(code);
       const entry = {
         sinceId: Number(sinceId) || 0,
+        excludeSenderId: String(excludeSenderId || ''),
         resolve: (payload) => {
           clearTimeout(entry.timer);
           set.delete(entry);
@@ -681,13 +690,18 @@ export class RoomPipeline extends EventEmitter {
           latestId: msgs.length ? msgs[msgs.length - 1].id : this.db.getLatestMessageId(code),
         });
       } else if (eventType === 'message_created' || eventType === 'artifact_upserted') {
-        const msgs = this.db.listMessages(code, { sinceId: entry.sinceId, limit: 50 });
-        if (msgs.length > 0) {
+        const allMsgs = this.db.listMessages(code, { sinceId: entry.sinceId, limit: 50 });
+        const relevant = entry.excludeSenderId
+          ? allMsgs.filter(
+              (m) => m.senderId !== entry.excludeSenderId && m.msgType !== 'system_notice'
+            )
+          : allMsgs;
+        if (relevant.length > 0) {
           entry.resolve({
             event: 'NEW_MESSAGES',
             room,
-            messages: msgs,
-            latestId: msgs[msgs.length - 1].id,
+            messages: relevant,
+            latestId: allMsgs[allMsgs.length - 1].id,
           });
         }
       }

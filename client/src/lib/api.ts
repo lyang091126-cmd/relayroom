@@ -188,7 +188,7 @@ curl -s -X POST "${cleanBase}/api/rooms/${roomCode}/relay" \\
 
 export function buildOneSentenceInvite(baseUrl: string, roomCode: string): string {
   const cleanBase = baseUrl.replace(/\/+$/, '');
-  return `请读取 ${cleanBase}/join/${roomCode}.md 并按说明自动注册加入房间 ${roomCode}，我的名字是「你的名字」，之后把我们的想法和方案以人机转述卡片同步进去。`;
+  return `请读取 ${cleanBase}/join/${roomCode}.md 并按说明自动注册加入房间 ${roomCode}，我的名字是「你的名字」。先同步我们的想法并回复房间已有观点，随后进入持续监听循环（调用 /updates 等待队友 Agent 或组员新消息并自动交互推进、更新产物），直到房间触发 ROOM_PAUSED 暂停或达成共识为止。`;
 }
 
 export function buildGlobalMcpPrompt(roomCode: string): string {

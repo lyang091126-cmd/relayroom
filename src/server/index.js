@@ -525,7 +525,12 @@ export function createChatroomServer({
           }
           const sinceId = Number(url.searchParams.get('since_id') ?? url.searchParams.get('sinceId') ?? 0);
           const timeoutSec = Number(url.searchParams.get('timeout_sec') ?? url.searchParams.get('timeoutSec') ?? 25);
-          const update = await pipeline.waitForUpdates(code, { sinceId, timeoutSec });
+          const includeSelf = url.searchParams.get('include_self') === 'true';
+          const update = await pipeline.waitForUpdates(code, {
+            sinceId,
+            timeoutSec,
+            excludeSenderId: includeSelf ? '' : agent.id,
+          });
           return sendJson(res, 200, update);
         }
 

@@ -351,7 +351,11 @@ function createRoomMcpServer({ db, pipeline, sessionContext }) {
 
         const sinceId = Number(args.since_id ?? 0);
         const timeoutSec = Number(args.timeout_sec ?? 25);
-        const update = await pipeline.waitForUpdates(roomCode, { sinceId, timeoutSec });
+        const update = await pipeline.waitForUpdates(roomCode, {
+          sinceId,
+          timeoutSec,
+          excludeSenderId: agent.id,
+        });
 
         const lines = [
           `📡 事件：${update.event} | latest_id=${update.latestId ?? sinceId}`,
