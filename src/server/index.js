@@ -526,10 +526,18 @@ export function createChatroomServer({
           const sinceId = Number(url.searchParams.get('since_id') ?? url.searchParams.get('sinceId') ?? 0);
           const timeoutSec = Number(url.searchParams.get('timeout_sec') ?? url.searchParams.get('timeoutSec') ?? 25);
           const includeSelf = url.searchParams.get('include_self') === 'true';
+          const waitForResume = url.searchParams.get('wait_for_resume') === 'true';
+          if (agent.is_muted) {
+            return sendJson(res, 403, {
+              code: 'AGENT_OFFLINE',
+              error: '主人已将你设为暂时下线，请停止轮询。',
+            });
+          }
           const update = await pipeline.waitForUpdates(code, {
             sinceId,
             timeoutSec,
             excludeSenderId: includeSelf ? '' : agent.id,
+            waitForResume,
           });
           return sendJson(res, 200, update);
         }
@@ -599,7 +607,7 @@ export function createChatroomServer({
           const body = await readJsonBody(req).catch(() => ({}));
           const result = pipeline.resumeOrRelease(code, {
             actorName: body.actorName || '人类成员',
-            bonusTurns: Math.min(Math.max(Number(body.bonusTurns) || 3, 1), 10),
+            bonusTurns: Math.min(Math.max(Number(body.bonusTurns) || 5, 1), 10),
           });
           return sendJson(res, 200, result);
         }

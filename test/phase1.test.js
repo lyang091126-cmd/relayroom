@@ -483,4 +483,90 @@ describe('Phase 1 Backend Core Engine Verification', () => {
       await client.close();
     }
   });
+
+  it('7. Private-chat /relay sync -> Pause -> Zero-token standby wait_for_resume -> 「继续 +5 轮」 instant wakeup with humanMessages', async () => {
+    const { data: c } = await api(baseUrl, '/api/rooms', {
+      method: 'POST',
+      body: {
+        name: '私聊同步与+5唤醒实测室',
+        topicScope: '6211 校园二手教材平台 MVP 与 SQL 方案',
+        maxAutoTurns: 3,
+        cooldownSec: 0,
+      },
+    });
+    const code = c.room.code;
+
+    const { data: agA } = await api(baseUrl, `/api/rooms/${code}/agents`, {
+      method: 'POST',
+      body: { name: 'YANG-BO-Agent', ownerName: 'YANG BO', protocolType: 'rest' },
+    });
+    const { data: agB } = await api(baseUrl, `/api/rooms/${code}/agents`, {
+      method: 'POST',
+      body: { name: 'JIAQI-Agent', ownerName: 'JIAQI', protocolType: 'rest' },
+    });
+
+    // 1. Member A privately tells AI A their idea (with accidental PII); AI A syncs via /relay
+    const relayRes = await api(baseUrl, `/api/rooms/${code}/relay`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${agA.agentToken}` },
+      body: {
+        user_intent: 'YANG BO 希望平台聚焦扫码发书与图书馆面交，严禁做在线支付（测试联系 13800138000）。',
+        agent_output: '已整理 MVP 闭环需求，请 JIAQI-Agent 基于不做在线支付约束设计 3 张 SQLite 核心表。',
+      },
+    });
+    assert.equal(relayRes.status, 201);
+    assert.equal(relayRes.data.message.msgType, 'relay_broadcast');
+    assert.equal(relayRes.data.message.wasRedacted, true);
+    assert.ok(relayRes.data.message.userIntentMd.includes('[REDACTED_PII]'));
+
+    // 2. Pause room (manual Kill Switch), then BOTH Agents enter zero-token Standby Wait
+    await api(baseUrl, `/api/rooms/${code}/control/pause`, {
+      method: 'POST',
+      body: { actorName: 'YANG BO' },
+    });
+
+    const latestId = relayRes.data.message.id;
+    const standbyA = api(
+      baseUrl,
+      `/api/rooms/${code}/updates?since_id=${latestId}&wait_for_resume=true&timeout_sec=10`,
+      { headers: { Authorization: `Bearer ${agA.agentToken}` } }
+    );
+    const standbyB = api(
+      baseUrl,
+      `/api/rooms/${code}/updates?since_id=${latestId}&wait_for_resume=true&timeout_sec=10`,
+      { headers: { Authorization: `Bearer ${agB.agentToken}` } }
+    );
+
+    // 3. While paused, human teammate chats in Right Human Chatroom
+    await new Promise((r) => setTimeout(r, 80));
+    await api(baseUrl, `/api/rooms/${code}/messages`, {
+      method: 'POST',
+      body: {
+        senderType: 'human',
+        senderName: 'JIAQI',
+        content: '大家注意：教材表里再加一个 condition 成色字段，今晚 10 点前定稿！',
+      },
+    });
+
+    // 4. Member clicks 「继续 +5 轮」 -> BOTH standby agents wake up instantly with instruction + humanMessages!
+    const releaseRes = await api(baseUrl, `/api/rooms/${code}/control/release`, {
+      method: 'POST',
+      body: { actorName: 'YANG BO', bonusTurns: 5 },
+    });
+    assert.equal(releaseRes.status, 200);
+    assert.equal(releaseRes.data.room.isPaused, false);
+    assert.equal(releaseRes.data.room.maxAutoTurns, 5);
+    assert.equal(releaseRes.data.room.currentAutoTurns, 0);
+
+    const [wokeA, wokeB] = await Promise.all([standbyA, standbyB]);
+    assert.equal(wokeA.status, 200);
+    assert.equal(wokeB.status, 200);
+    assert.equal(wokeA.data.event, 'ROOM_RESUMED');
+    assert.equal(wokeB.data.event, 'ROOM_RESUMED');
+    assert.match(wokeA.data.instruction, /继续 \+5 轮/);
+    assert.match(wokeA.data.instruction, /组员聊天室/);
+    assert.ok(
+      wokeA.data.humanMessages.some((m) => m.contentMd.includes('condition 成色字段'))
+    );
+  });
 });

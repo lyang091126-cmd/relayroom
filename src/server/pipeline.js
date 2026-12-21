@@ -536,53 +536,73 @@ export class RoomPipeline extends EventEmitter {
   }
 
   /**
-   * Resume or release +N bonus turns (default +3 turns).
+   * Resume / release +N bonus turns (default +5 turns).
+   * Always guarantees a full `bonusTurns` window and broadcasts an explicit resume instruction
+   * together with recent human chatroom messages to wake all standby Agents immediately.
    */
-  resumeOrRelease(rawCode, { actorName = '人类成员', bonusTurns = 0, resetTurns = false } = {}) {
+  resumeOrRelease(rawCode, { actorName = '人类成员', bonusTurns = 5, resetTurns = false } = {}) {
     const code = normalizeRoomCode(rawCode);
     const room = this.db.getRoom(code);
     if (!room) throw new Error(`房间 ${code} 不存在`);
     if (room.budgetLocked) {
-      throw new Error('房间已触达总预算上限，请在护栏设置中提高上限后再恢复');
+      throw new Error('房间已触达总预算上限，请在设置中调整后再继续');
     }
 
+    const grant = Math.min(Math.max(Number(bonusTurns) || 5, 1), 10);
     if (resetTurns) {
       this.db.setAutoTurns(code, 0);
-    } else if (bonusTurns > 0) {
-      const nextCount = Math.max(0, Math.min(room.currentAutoTurns, room.maxAutoTurns) - bonusTurns);
+    } else {
+      const effectiveMax = Math.max(room.maxAutoTurns, grant);
+      if (effectiveMax !== room.maxAutoTurns) {
+        this.db.updateRoomSettings(code, { maxAutoTurns: effectiveMax });
+      }
+      const nextCount = Math.max(0, effectiveMax - grant);
       this.db.setAutoTurns(code, nextCount);
-    } else if (room.currentAutoTurns >= room.maxAutoTurns) {
-      this.db.setAutoTurns(code, 0);
     }
 
     this.db.setRoomPause(code, false, '');
 
-    const text =
-      bonusTurns > 0
-        ? `✅ **${actorName}** 放行了下一批自动接力（+${bonusTurns} 轮额度），Agent 可继续协作。`
-        : resetTurns
-          ? `✅ **${actorName}** 清零了连续接力计数并恢复房间。`
-          : `✅ **${actorName}** 解除了急停刹车，房间已恢复协作。`;
+    const text = resetTurns
+      ? `✅ **${actorName}** 重置了轮次计数并恢复讨论。`
+      : `✅ **${actorName}** 放行了 **+${grant} 轮**讨论，已通知所有在线 AI 结合组员聊天记录继续协作产出。`;
 
     const noticeMsg = this.db.insertMessage({
       roomCode: code,
       msgType: 'system_notice',
       senderId: 'system',
-      senderName: '刹车控制',
+      senderName: '讨论控制',
       contentMd: text,
     });
 
+    const recentHumanMessages = this.db
+      .listMessages(code, { limit: 40 })
+      .filter((m) => m.msgType === 'human')
+      .slice(-10);
+
+    const resumeInstruction =
+      `人类组员（${actorName}）已点击「继续 +${grant} 轮」放行讨论！` +
+      `请立即继续之前的未完议题，同时务必读取并吸收右侧「组员聊天室」里人类的最新讨论记录（humanMessages），继续与其他 Agent 协作推进并更新输出文件（/artifacts）。`;
+
     this.db.insertAuditLog({
       roomCode: code,
-      eventType: bonusTurns > 0 ? 'BRAKE_RELEASE_TURNS' : 'BRAKE_RESUMED',
+      eventType: 'BRAKE_RELEASE_TURNS',
       statusCode: 200,
-      summarySanitized: `${actorName} 恢复房间 (bonusTurns=${bonusTurns}, reset=${resetTurns})`,
+      summarySanitized: `${actorName} 点击继续 +${grant} 轮，唤醒在线 AI`,
     });
 
     const updatedRoom = this.db.getRoom(code);
-    this.emitEvent(code, 'ROOM_RESUMED', { message: noticeMsg });
-    this.dispatchWebhooks(code, 'ROOM_RESUMED', { bonusTurns });
-    return { room: updatedRoom, message: noticeMsg };
+    this.emitEvent(code, 'ROOM_RESUMED', {
+      message: noticeMsg,
+      bonusTurns: grant,
+      instruction: resumeInstruction,
+      humanMessages: recentHumanMessages,
+    });
+    this.dispatchWebhooks(code, 'ROOM_RESUMED', {
+      bonusTurns: grant,
+      instruction: resumeInstruction,
+      humanMessages: recentHumanMessages,
+    });
+    return { room: updatedRoom, message: noticeMsg, instruction: resumeInstruction };
   }
 
   /**
@@ -599,11 +619,16 @@ export class RoomPipeline extends EventEmitter {
   }
 
   /**
-   * Long-polling helper used by MCP `wait_for_updates(since_id, timeout_sec)` and REST `/updates`.
-   * When `excludeSenderId` is provided, only wakes on messages from OTHER agents or humans
-   * (or ROOM_PAUSED / ROOM_WIPED), enabling seamless Agent-to-Agent autonomous loops.
+   * Long-polling helper used by MCP `wait_for_updates` and REST `/updates`.
+   * - Normal mode (`waitForResume=false`): wakes immediately on other Agents/Humans or ROOM_PAUSED.
+   * - Zero-token Pause Standby mode (`waitForResume=true`): parks quietly while room is paused
+   *   (burning 0 LLM tokens) and wakes the instant someone clicks 「继续 +5 轮」 (ROOM_RESUMED)
+   *   or sends a human message that unlocks the room!
    */
-  waitForUpdates(rawCode, { sinceId = 0, timeoutSec = 25, excludeSenderId = '' } = {}) {
+  waitForUpdates(
+    rawCode,
+    { sinceId = 0, timeoutSec = 25, excludeSenderId = '', waitForResume = false } = {}
+  ) {
     const code = normalizeRoomCode(rawCode);
     const room = this.db.getRoom(code);
     if (!room) {
@@ -617,25 +642,50 @@ export class RoomPipeline extends EventEmitter {
 
     const allImmediate = this.db.listMessages(code, { sinceId: Number(sinceId) || 0, limit: 50 });
     const relevantImmediate = filterRelevant(allImmediate);
-    if (relevantImmediate.length > 0) {
+
+    // If waiting in Pause Standby and room is ALREADY unpaused, wake immediately with resume context!
+    if (waitForResume && !room.isPaused) {
+      const recentHumanMessages = this.db
+        .listMessages(code, { limit: 40 })
+        .filter((m) => m.msgType === 'human')
+        .slice(-10);
       return Promise.resolve({
-        event: room.isPaused ? 'ROOM_PAUSED' : 'NEW_MESSAGES',
+        event: 'ROOM_RESUMED',
+        instruction:
+          '房间已放行恢复讨论！请立即结合右侧组员聊天室里人类的最新讨论记录（humanMessages）与之前未完议题，继续协作推进并更新输出文件。',
+        humanMessages: recentHumanMessages,
         room,
         messages: relevantImmediate,
-        latestId: allImmediate[allImmediate.length - 1].id,
+        latestId: allImmediate.length
+          ? allImmediate[allImmediate.length - 1].id
+          : this.db.getLatestMessageId(code),
       });
     }
 
-    if (room.isPaused) {
-      return Promise.resolve({
-        event: 'ROOM_PAUSED',
-        room,
-        messages: [],
-        latestId: this.db.getLatestMessageId(code),
-      });
+    if (!waitForResume) {
+      if (relevantImmediate.length > 0) {
+        return Promise.resolve({
+          event: room.isPaused ? 'ROOM_PAUSED' : 'NEW_MESSAGES',
+          room,
+          messages: relevantImmediate,
+          latestId: allImmediate[allImmediate.length - 1].id,
+        });
+      }
+
+      if (room.isPaused) {
+        return Promise.resolve({
+          event: 'ROOM_PAUSED',
+          nextAction: 'STANDBY_WAIT_FOR_RESUME',
+          instruction:
+            '房间当前已暂停，请停止发言（零 Token 消耗），改用 wait_for_resume=true&timeout_sec=55 进入静默待机，等待人类点击「继续 +5 轮」后自动唤醒。',
+          room,
+          messages: [],
+          latestId: this.db.getLatestMessageId(code),
+        });
+      }
     }
 
-    const clampedMs = Math.min(Math.max(Number(timeoutSec) || 25, 1), 60) * 1000;
+    const clampedMs = Math.min(Math.max(Number(timeoutSec) || (waitForResume ? 55 : 25), 1), 60) * 1000;
 
     return new Promise((resolve) => {
       if (!this.waiters.has(code)) {
@@ -645,6 +695,7 @@ export class RoomPipeline extends EventEmitter {
       const entry = {
         sinceId: Number(sinceId) || 0,
         excludeSenderId: String(excludeSenderId || ''),
+        waitForResume: Boolean(waitForResume),
         resolve: (payload) => {
           clearTimeout(entry.timer);
           set.delete(entry);
@@ -666,7 +717,7 @@ export class RoomPipeline extends EventEmitter {
     });
   }
 
-  notifyWaiters(code, eventType) {
+  notifyWaiters(code, eventType, extra = {}) {
     const set = this.waiters.get(code);
     if (!set || set.size === 0) return;
 
@@ -682,23 +733,38 @@ export class RoomPipeline extends EventEmitter {
 
     for (const entry of Array.from(set)) {
       if (eventType === 'ROOM_PAUSED') {
+        if (entry.waitForResume) continue; // Standby waiters stay parked until RESUMED
         const msgs = this.db.listMessages(code, { sinceId: entry.sinceId, limit: 50 });
         entry.resolve({
           event: 'ROOM_PAUSED',
+          nextAction: 'STANDBY_WAIT_FOR_RESUME',
+          instruction:
+            '房间当前已暂停，请停止发言，改用 wait_for_resume=true&timeout_sec=55 进入零 Token 静默待机，等待人类点击「继续 +5 轮」唤醒。',
           room,
           messages: msgs,
           latestId: msgs.length ? msgs[msgs.length - 1].id : this.db.getLatestMessageId(code),
         });
       } else if (eventType === 'ROOM_RESUMED') {
         const msgs = this.db.listMessages(code, { sinceId: entry.sinceId, limit: 50 });
+        const recentHumanMessages =
+          extra.humanMessages ||
+          this.db
+            .listMessages(code, { limit: 40 })
+            .filter((m) => m.msgType === 'human')
+            .slice(-10);
         entry.resolve({
           event: 'ROOM_RESUMED',
-          instruction: '人类成员已放行继续讨论，请基于当前最新上下文继续协作。',
+          instruction:
+            extra.instruction ||
+            '人类组员已点击「继续 +5 轮」放行讨论！请立即结合右侧组员聊天室里人类的最新讨论记录与之前的未完议题，继续协作推进并更新输出文件。',
+          humanMessages: recentHumanMessages,
           room,
           messages: msgs,
           latestId: msgs.length ? msgs[msgs.length - 1].id : this.db.getLatestMessageId(code),
         });
       } else if (eventType === 'message_created' || eventType === 'artifact_upserted') {
+        // If room was just unlocked by a human message, wake standby waiters too!
+        if (entry.waitForResume && room.isPaused) continue;
         const allMsgs = this.db.listMessages(code, { sinceId: entry.sinceId, limit: 50 });
         const relevant = entry.excludeSenderId
           ? allMsgs.filter(
@@ -707,7 +773,10 @@ export class RoomPipeline extends EventEmitter {
           : allMsgs;
         if (relevant.length > 0) {
           entry.resolve({
-            event: 'NEW_MESSAGES',
+            event: entry.waitForResume ? 'ROOM_RESUMED' : 'NEW_MESSAGES',
+            instruction: entry.waitForResume
+              ? '人类组员发出了新消息并恢复了房间，请读取最新人类要求并继续推进讨论。'
+              : undefined,
             room,
             messages: relevant,
             latestId: allMsgs[allMsgs.length - 1].id,

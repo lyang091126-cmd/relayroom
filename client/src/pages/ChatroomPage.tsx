@@ -315,21 +315,11 @@ export const ChatroomPage: React.FC<ChatroomPageProps> = ({
     }
   };
 
-  const handleResumeAll = async () => {
-    if (!room) return;
-    try {
-      await api.resumeRoom(room.code, humanName);
-      onToast('已恢复 AI 讨论');
-    } catch (err: any) {
-      onToast(err.message, true);
-    }
-  };
-
-  const handleReleaseTurns = async (bonus = 3) => {
+  const handleReleaseTurns = async (bonus = 5) => {
     if (!room) return;
     try {
       await api.releaseTurns(room.code, humanName, bonus);
-      onToast(`已放行 +${bonus} 轮讨论`);
+      onToast(`已放行 +${bonus} 轮，已通知在线 AI 结合人类记录继续产出`);
     } catch (err: any) {
       onToast(err.message, true);
     }
@@ -491,28 +481,14 @@ export const ChatroomPage: React.FC<ChatroomPageProps> = ({
               <span>暂停 AI</span>
             </button>
           ) : (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleReleaseTurns(3)}
-                className="btn-primary-solid inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold cursor-pointer"
-              >
-                <Play className="h-3 w-3" />
-                <span>+3 轮</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleResumeAll}
-                className="inline-flex h-8 items-center rounded-full px-3 text-xs font-medium cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--crimson-bg)',
-                  color: 'var(--crimson-fg)',
-                  border: '1px solid var(--crimson-border)',
-                }}
-              >
-                继续讨论
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleReleaseTurns(5)}
+              className="btn-primary-solid inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold cursor-pointer"
+            >
+              <Play className="h-3 w-3" />
+              <span>继续 +5 轮</span>
+            </button>
           )}
 
           <button
@@ -795,10 +771,10 @@ export const ChatroomPage: React.FC<ChatroomPageProps> = ({
                         {room.isPaused && (
                           <button
                             type="button"
-                            onClick={() => handleReleaseTurns(3)}
-                            className="btn-primary-solid shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer"
+                            onClick={() => handleReleaseTurns(5)}
+                            className="btn-primary-solid shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
                           >
-                            继续放行 3 轮
+                            继续 +5 轮
                           </button>
                         )}
                       </div>
@@ -822,9 +798,9 @@ export const ChatroomPage: React.FC<ChatroomPageProps> = ({
                     );
                   }
 
-                  // Dual-Section Relay Broadcast Card
+                  // Dual-Section Relay Broadcast Card (Private Human Chat -> Public Room Sync)
                   if (msg.msgType === 'relay_broadcast') {
-                    const barColor = agentColorMap.get(msg.senderId) || '#4f6d7a';
+                    const barColor = agentColorMap.get(msg.senderId) || '#6366f1';
                     return (
                       <article
                         key={msg.id}
@@ -834,39 +810,46 @@ export const ChatroomPage: React.FC<ChatroomPageProps> = ({
                         <div
                           className="px-4 py-3"
                           style={{
-                            backgroundColor: 'var(--bg-subtle)',
+                            background:
+                              'linear-gradient(135deg, rgba(99, 102, 241, 0.14) 0%, rgba(56, 189, 248, 0.08) 100%)',
                             borderBottom: '1px solid var(--border-hairline)',
                           }}
                         >
-                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold">
-                              <ArrowRightLeft className="h-3.5 w-3.5" style={{ color: 'var(--text-secondary)' }} />
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <span
+                              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                              style={{
+                                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                                color: 'var(--text-primary)',
+                              }}
+                            >
+                              <ArrowRightLeft className="h-3 w-3" />
                               <span>转述自 @{msg.ownerName || '组员'} 的想法</span>
-                            </div>
+                            </span>
                             <span className="font-mono-code text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
                               {formatClock(msg.createdAt)}
                             </span>
                           </div>
-                          <div className="text-[13.5px]" style={{ color: 'var(--text-secondary)' }}>
+                          <div className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-primary)' }}>
                             <MarkdownView content={msg.userIntentMd} className="!text-[13.5px]" />
                           </div>
                         </div>
 
                         <div className="px-4 py-3.5">
                           <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold">
-                            <span className="inline-flex items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
                               <Bot className="h-3.5 w-3.5" />
-                              {msg.senderName}
+                              <span>{msg.senderName} · 分析与方案</span>
                             </span>
                             {msg.wasRedacted && (
                               <span
-                                className="font-mono-code rounded px-1.5 py-0.5 text-[10.5px]"
+                                className="font-mono-code rounded-full px-2 py-0.5 text-[10.5px]"
                                 style={{
                                   backgroundColor: 'var(--emerald-bg)',
                                   color: 'var(--emerald-fg)',
                                 }}
                               >
-                                已隐藏隐私
+                                已自动隐藏隐私
                               </span>
                             )}
                           </div>
