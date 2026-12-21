@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ArrowUpRight, BookOpen, Moon, Sun } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen } from 'lucide-react';
 import { api } from '../lib/api';
 import { getRecentRooms, type RecentRoomEntry } from '../lib/storage';
 import { AmbientBackground } from '../components/AmbientBackground';
@@ -8,8 +8,6 @@ import { VerticalWheelShowcase } from '../components/VerticalWheelShowcase';
 import { ProtocolDocsModal } from '../components/ProtocolDocsModal';
 
 interface HomePageProps {
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
   onNavigate: (path: string) => void;
   onToast: (msg: string, isError?: boolean) => void;
 }
@@ -17,12 +15,9 @@ interface HomePageProps {
 const ECOSYSTEM_TAGS = ['MCP', 'Claude Code', 'Cursor', 'OpenAI', 'REST / WS'];
 
 /**
- * Layer 1 Home (/): Full-scale 1380px (54% / 46%) VisionOS Liquid Glass Single-Screen Hero.
- * Zero explanatory small text; balanced with ecosystem compatibility bar & bottom status anchor.
+ * Layer 1 Home (/): Full-scale 1380px (54% / 46%) Obsidian Liquid Glass Single-Screen Hero.
  */
 export const HomePage: React.FC<HomePageProps> = ({
-  theme,
-  onToggleTheme,
   onNavigate,
   onToast,
 }) => {
@@ -50,7 +45,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="relative isolate flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
-      <AmbientBackground theme={theme} isAwake={isAmbientAwake} />
+      <AmbientBackground isAwake={isAmbientAwake} />
 
       {/* Liquid Glass Minimal Top Navigation */}
       <header className="liquid-glass-nav sticky top-0 z-30 h-14 shrink-0">
@@ -88,20 +83,6 @@ export const HomePage: React.FC<HomePageProps> = ({
               style={{ color: 'var(--text-primary)' }}
             >
               <BookOpen className="h-4 w-4 stroke-[1.75]" />
-            </button>
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? '切换极简亮色' : '切换黑曜石暗色'}
-              title={theme === 'dark' ? '切换极简亮色' : '切换黑曜石暗色'}
-              className="liquid-glass inline-flex h-9 w-9 items-center justify-center rounded-full cursor-pointer transition-transform hover:scale-105"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 stroke-[1.75]" />
-              ) : (
-                <Moon className="h-4 w-4 stroke-[1.75]" />
-              )}
             </button>
           </div>
         </div>
@@ -146,11 +127,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             {/* 3. Scaled-Up Crisp 6-Slot Underline OTP Room Code Input */}
             <div className="mt-11 sm:mt-12">
-              <OtpRoomInput
-                theme={theme}
-                onSubmit={handleJoinByCode}
-                onFocusChange={setOtpFocused}
-              />
+              <OtpRoomInput onSubmit={handleJoinByCode} onFocusChange={setOtpFocused} />
             </div>
 
             {/* 4. Restrained Ecosystem Protocol Compatibility Strip (no explanatory text) */}

@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Loader2 } from 'lucide-react';
 
 interface OtpRoomInputProps {
-  theme: 'light' | 'dark';
   onSubmit: (code: string) => Promise<boolean>;
   onFocusChange?: (focused: boolean) => void;
 }
@@ -18,9 +17,8 @@ function sanitizeCodeChars(raw: string): string {
 
 /**
  * Scaled-up, crisp 6-Slot Underline OTP Input (54-58px slots, 14px gap, 32-36px JetBrains Mono).
- * Clear 2px slate underline in idle state, deepens on hover, Siri rainbow flow on focus.
  */
-export const OtpRoomInput: React.FC<OtpRoomInputProps> = ({ theme, onSubmit, onFocusChange }) => {
+export const OtpRoomInput: React.FC<OtpRoomInputProps> = ({ onSubmit, onFocusChange }) => {
   const [slots, setSlots] = useState<string[]>(() => Array(SLOT_COUNT).fill(''));
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
   const [hoveredIdx, setHoveredIdx] = useState<number>(-1);
@@ -32,7 +30,6 @@ export const OtpRoomInput: React.FC<OtpRoomInputProps> = ({ theme, onSubmit, onF
 
   const code = slots.join('');
   const isComplete = code.length === SLOT_COUNT;
-  const isDark = theme === 'dark';
 
   useEffect(() => {
     if (isComplete && !prevCompleteRef.current) {
@@ -149,8 +146,8 @@ export const OtpRoomInput: React.FC<OtpRoomInputProps> = ({ theme, onSubmit, onF
     focusSlot(Math.min(SLOT_COUNT - 1, cleaned.length - 1));
   };
 
-  const idleLineColor = isDark ? 'rgba(255, 255, 255, 0.26)' : 'rgba(15, 23, 42, 0.28)';
-  const hoverLineColor = isDark ? 'rgba(255, 255, 255, 0.5)' : 'rgba(15, 23, 42, 0.5)';
+  const idleLineColor = 'rgba(255, 255, 255, 0.26)';
+  const hoverLineColor = 'rgba(255, 255, 255, 0.5)';
 
   return (
     <div className="space-y-3.5">

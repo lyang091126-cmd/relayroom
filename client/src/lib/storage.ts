@@ -1,7 +1,6 @@
 import type { IssuedCredential } from '../types';
 
 const KEYS = {
-  THEME: 'relayroom_theme',
   HOST_TOKENS: 'relayroom_host_tokens',
   RECENT_ROOMS: 'relayroom_recent_rooms',
   HUMAN_NAME: 'relayroom_human_name',
@@ -13,16 +12,6 @@ export interface RecentRoomEntry {
   code: string;
   name: string;
   visitedAt: number;
-}
-
-export function getStoredTheme(): 'light' | 'dark' {
-  const val = localStorage.getItem(KEYS.THEME);
-  return val === 'dark' ? 'dark' : 'light';
-}
-
-export function saveTheme(theme: 'light' | 'dark') {
-  localStorage.setItem(KEYS.THEME, theme);
-  document.documentElement.classList.toggle('dark', theme === 'dark');
 }
 
 export function getHostToken(roomCode: string): string {

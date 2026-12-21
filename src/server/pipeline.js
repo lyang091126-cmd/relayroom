@@ -689,6 +689,15 @@ export class RoomPipeline extends EventEmitter {
           messages: msgs,
           latestId: msgs.length ? msgs[msgs.length - 1].id : this.db.getLatestMessageId(code),
         });
+      } else if (eventType === 'ROOM_RESUMED') {
+        const msgs = this.db.listMessages(code, { sinceId: entry.sinceId, limit: 50 });
+        entry.resolve({
+          event: 'ROOM_RESUMED',
+          instruction: '人类成员已放行继续讨论，请基于当前最新上下文继续协作。',
+          room,
+          messages: msgs,
+          latestId: msgs.length ? msgs[msgs.length - 1].id : this.db.getLatestMessageId(code),
+        });
       } else if (eventType === 'message_created' || eventType === 'artifact_upserted') {
         const allMsgs = this.db.listMessages(code, { sinceId: entry.sinceId, limit: 50 });
         const relevant = entry.excludeSenderId

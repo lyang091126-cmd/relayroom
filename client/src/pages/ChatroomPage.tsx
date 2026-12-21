@@ -13,7 +13,6 @@ import {
   KeyRound,
   ListTodo,
   MessageCircle,
-  Moon,
   OctagonAlert,
   PanelLeftClose,
   PanelLeftOpen,
@@ -22,7 +21,6 @@ import {
   Send,
   Settings,
   ShieldCheck,
-  Sun,
   User,
   X,
 } from 'lucide-react';
@@ -46,8 +44,6 @@ import { CopyButton } from '../components/CopyButton';
 
 interface ChatroomPageProps {
   roomCode: string;
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
   onNavigate: (path: string) => void;
   onToast: (msg: string, isError?: boolean) => void;
 }
@@ -74,8 +70,6 @@ function ArtifactIcon({ category }: { category: Artifact['category'] }) {
  */
 export const ChatroomPage: React.FC<ChatroomPageProps> = ({
   roomCode,
-  theme,
-  onToggleTheme,
   onNavigate,
   onToast,
 }) => {
@@ -403,7 +397,7 @@ export const ChatroomPage: React.FC<ChatroomPageProps> = ({
 
   return (
     <div className="relative isolate flex h-screen flex-col overflow-hidden">
-      <AmbientBackground theme={theme} />
+      <AmbientBackground />
 
       {/* ==================== VISIONOS LIQUID GLASS TOP BAR (56px) ==================== */}
       <header className="liquid-glass-nav relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-5">
@@ -531,16 +525,6 @@ export const ChatroomPage: React.FC<ChatroomPageProps> = ({
           >
             <MessageCircle className="h-3.5 w-3.5" />
             <span className="hidden md:inline">组员聊天</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            title="切换主题"
-            className="liquid-glass inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-transform hover:scale-105"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
 
           <button

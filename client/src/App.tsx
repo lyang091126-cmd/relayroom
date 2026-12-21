@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { getStoredTheme, saveTheme } from './lib/storage';
 import { HomePage } from './pages/HomePage';
 import { SetupPage } from './pages/SetupPage';
 import { ChatroomPage } from './pages/ChatroomPage';
@@ -12,14 +11,10 @@ interface ToastItem {
 
 export const App: React.FC = () => {
   const [pathname, setPathname] = useState<string>(() => window.location.pathname || '/');
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const t = getStoredTheme();
-    document.documentElement.classList.toggle('dark', t === 'dark');
-    return t;
-  });
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   useEffect(() => {
+    document.documentElement.classList.add('dark');
     const onPop = () => setPathname(window.location.pathname || '/');
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -31,14 +26,6 @@ export const App: React.FC = () => {
     }
     setPathname(nextPath);
     window.scrollTo({ top: 0 });
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === 'light' ? 'dark' : 'light';
-      saveTheme(next);
-      return next;
-    });
   }, []);
 
   const pushToast = useCallback((message: string, isError = false) => {
@@ -55,22 +42,12 @@ export const App: React.FC = () => {
 
   let content: React.ReactNode;
   if (pathname === '/create' || pathname === '/create/') {
-    content = (
-      <SetupPage
-        mode="create"
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onNavigate={navigate}
-        onToast={pushToast}
-      />
-    );
+    content = <SetupPage mode="create" onNavigate={navigate} onToast={pushToast} />;
   } else if (setupMatch) {
     content = (
       <SetupPage
         mode="setup"
         roomCode={decodeURIComponent(setupMatch[1]).toUpperCase()}
-        theme={theme}
-        onToggleTheme={toggleTheme}
         onNavigate={navigate}
         onToast={pushToast}
       />
@@ -79,27 +56,17 @@ export const App: React.FC = () => {
     content = (
       <ChatroomPage
         roomCode={decodeURIComponent(roomMatch[1]).toUpperCase()}
-        theme={theme}
-        onToggleTheme={toggleTheme}
         onNavigate={navigate}
         onToast={pushToast}
       />
     );
   } else {
-    content = (
-      <HomePage
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onNavigate={navigate}
-        onToast={pushToast}
-      />
-    );
+    content = <HomePage onNavigate={navigate} onToast={pushToast} />;
   }
 
   return (
     <>
       {content}
-      {/* Crisp Minimalist Toast Stack (positioned cleanly below 56px top bar) */}
       <div className="pointer-events-none fixed right-4 top-[68px] z-[60] flex flex-col gap-2">
         {toasts.map((t) => (
           <div

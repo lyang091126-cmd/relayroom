@@ -1,34 +1,6 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #ffffff;
-  --bg-subtle: #f7f8fa;
-  --bg-elevated: #ffffff;
-  --bg-hover: #f1f3f6;
-  --bg-code: #f5f6f8;
-  --border-hairline: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.14);
-  --text-primary: #0a0b0e;
-  --text-secondary: #525866;
-  --text-tertiary: #868c98;
-  --accent-solid: #0a0b0e;
-  --accent-solid-hover: #22262f;
-  --accent-solid-fg: #ffffff;
-  --emerald-bg: rgba(16, 185, 129, 0.1);
-  --emerald-fg: #047857;
-  --emerald-border: rgba(16, 185, 129, 0.28);
-  --amber-bg: rgba(245, 158, 11, 0.12);
-  --amber-fg: #b45309;
-  --amber-border: rgba(245, 158, 11, 0.32);
-  --crimson-bg: rgba(239, 68, 68, 0.1);
-  --crimson-fg: #b91c1c;
-  --crimson-solid: #dc2626;
-  --crimson-border: rgba(239, 68, 68, 0.3);
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace;
-}
-
-html.dark {
   --bg-canvas: #0a0b0e;
   --bg-subtle: #111318;
   --bg-elevated: #14171e;
@@ -52,6 +24,8 @@ html.dark {
   --crimson-fg: #f87171;
   --crimson-solid: #ef4444;
   --crimson-border: rgba(239, 68, 68, 0.35);
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace;
 }
 
 * {
@@ -276,32 +250,15 @@ body,
 .siri-btn-core {
   position: relative;
   border-radius: 9999px;
-  background: linear-gradient(180deg, #171923 0%, #0b0d13 100%);
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 24px -8px rgba(15, 23, 42, 0.35);
-  transition: background 240ms ease, box-shadow 240ms ease;
-}
-
-html.dark .siri-btn-core {
   background: linear-gradient(180deg, #ffffff 0%, #eef0f6 100%);
   color: #090b10;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 28px -8px rgba(0, 0, 0, 0.55);
+  transition: background 240ms ease, box-shadow 240ms ease;
 }
 
-/* Liquid Glass Surfaces (VisionOS / Apple Specular Glass) */
+/* Liquid Glass Surfaces (Obsidian VisionOS Specular Glass) */
 .liquid-glass {
-  background: rgba(255, 255, 255, 0.58);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    inset 1px 0 0 rgba(255, 255, 255, 0.58),
-    0 12px 40px -12px rgba(15, 23, 42, 0.08);
-}
-
-html.dark .liquid-glass {
-  background: rgba(20, 22, 30, 0.55);
+  background: rgba(20, 22, 30, 0.56);
   backdrop-filter: blur(24px) saturate(160%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -312,14 +269,7 @@ html.dark .liquid-glass {
 }
 
 .liquid-glass-nav {
-  background: rgba(248, 250, 252, 0.36);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
-}
-
-html.dark .liquid-glass-nav {
-  background: rgba(10, 12, 18, 0.52);
+  background: rgba(10, 12, 18, 0.54);
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);

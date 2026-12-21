@@ -4,9 +4,7 @@ import {
   ArrowRight,
   Bot,
   Globe,
-  Moon,
   ShieldCheck,
-  Sun,
 } from 'lucide-react';
 import type { Agent, Room, ServerInfo } from '../types';
 import { api, buildOneSentenceInvite } from '../lib/api';
@@ -23,8 +21,6 @@ import { CopyButton } from '../components/CopyButton';
 interface SetupPageProps {
   mode: 'create' | 'setup';
   roomCode?: string;
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
   onNavigate: (path: string) => void;
   onToast: (msg: string, isError?: boolean) => void;
 }
@@ -38,8 +34,6 @@ const BRAKE_PRESETS = [
 export const SetupPage: React.FC<SetupPageProps> = ({
   mode,
   roomCode,
-  theme,
-  onToggleTheme,
   onNavigate,
   onToast,
 }) => {
@@ -128,7 +122,7 @@ export const SetupPage: React.FC<SetupPageProps> = ({
 
   return (
     <div className="relative isolate flex min-h-screen flex-col">
-      <AmbientBackground theme={theme} isAwake={ctaAwake} />
+      <AmbientBackground isAwake={ctaAwake} />
 
       <header className="liquid-glass-nav sticky top-0 z-30 h-14 shrink-0">
         <div className="mx-auto flex h-full max-w-[1160px] items-center justify-between px-6 sm:px-8">
@@ -139,16 +133,6 @@ export const SetupPage: React.FC<SetupPageProps> = ({
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>返回主页</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label="切换主题"
-            className="liquid-glass inline-flex h-9 w-9 items-center justify-center rounded-full cursor-pointer transition-transform hover:scale-105"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
         </div>
       </header>
